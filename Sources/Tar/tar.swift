@@ -52,7 +52,7 @@ extension UInt8 {
 // with bounds checks in place, can use unchecked arithmetic
 extension [UInt8] {
     mutating func writeString(_ string: String, inField field: Range<Int>, withTermination termination: Termination) {
-        precondition(string.count <= field.count)
+        precondition(string.utf8.count <= field.count)
         var i = field.lowerBound
         let bytes = string.utf8
         for b in bytes {
@@ -62,8 +62,8 @@ extension [UInt8] {
 
         switch termination {
         case .null:
-            assert((i - field.lowerBound) + 1 <= field.count)
-            self[i] = 0x0
+            // A name which fills its whole field is stored without a terminator
+            if i < field.upperBound { self[i] = 0x0 }
         case .nullAndSpace:
             assert((i - field.lowerBound) + 2 <= field.count)
             self[i] = 0x0
@@ -277,6 +277,17 @@ public struct TarHeader {
         //     https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/V1_chap03.html#tag_03_170
         guard name.count > 0 else {
             throw TarError.invalidName(name)
+        }
+
+        // Header fields have a fixed size in bytes.  `uname` and `gname` must also be NUL-terminated.
+        for (string, maxBytes) in [
+            (name, Field.name.count),
+            (linkname, Field.linkname.count),
+            (prefix, Field.prefix.count),
+            (uname, Field.uname.count - 1),
+            (gname, Field.gname.count - 1),
+        ] where string.utf8.count > maxBytes {
+            throw TarError.invalidName(string)
         }
 
         self.name = name

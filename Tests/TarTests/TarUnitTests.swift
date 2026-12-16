@@ -590,4 +590,22 @@ let trailer = [UInt8](repeating: 0, count: trailerSize)
         #expect(archive.count == headerSize + blockSize + headerSize + headerSize + trailerSize)
         #expect(archive == helloFile + emptyFile + directoryWithPrefix + trailer)
     }
+
+    @Test(arguments: [String(repeating: "a", count: 100), String(repeating: "\u{6c49}", count: 33) + "a"])
+    func testNameFillingTheNameField(name: String) throws {
+        let header = try TarHeader(name: name).bytes
+        #expect(Array(header[0..<100]) == Array(name.utf8))
+        // The mode field which follows is intact
+        #expect(Array(header[100..<108]) == Array("000555 \0".utf8))
+    }
+
+    @Test(arguments: [String(repeating: "a", count: 101), String(repeating: "\u{6c49}", count: 34)])
+    func testNameTooLongForTheNameField(name: String) {
+        #expect(throws: TarError.invalidName(name)) { try TarHeader(name: name) }
+    }
+
+    @Test func testPrefixIsMeasuredInBytes() {
+        let prefix = String(repeating: "\u{6c49}", count: 52)
+        #expect(throws: TarError.invalidName(prefix)) { try TarHeader(name: "file", prefix: prefix) }
+    }
 }

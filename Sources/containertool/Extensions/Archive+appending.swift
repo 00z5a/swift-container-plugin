@@ -57,7 +57,7 @@ extension Archive {
             try ret.appendDirectory(name: directoryPath)
         }
 
-        try ret.appendFile(name: destinationPath.path(), data: data)
+        try ret.appendFile(name: destinationPath.path(percentEncoded: false), data: data)
         return ret
     }
 
@@ -72,15 +72,19 @@ extension Archive {
             throw ("Unable to read \(root.path)")
         }
 
-        for case let subpath as String in enumerator {
+        // Member names are built from strings: on Darwin, URL decomposes non-ASCII
+        // file names, which would change the bytes of the names in the archive.
+        let destination = destinationPath.path(percentEncoded: false)
+
+        for case let relativePath as String in enumerator {
             // https://developer.apple.com/documentation/foundation/filemanager/1410452-attributesofitem
             // https://developer.apple.com/documentation/foundation/fileattributekey
 
             guard let filetype = enumerator.fileAttributes?[.type] as? FileAttributeType else {
-                throw ("Unable to get file type for \(subpath)")
+                throw ("Unable to get file type for \(relativePath)")
             }
 
-            let subpath = destinationPath.appending(path: subpath).path()
+            let subpath = destination.hasSuffix("/") ? destination + relativePath : destination + "/" + relativePath
             switch filetype {
             case .typeRegular:
                 let resource = try [UInt8](Data(contentsOf: root.appending(path: subpath)))
